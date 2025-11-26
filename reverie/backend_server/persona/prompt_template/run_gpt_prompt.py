@@ -16,6 +16,10 @@ from global_methods import *
 from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
 
+# Debug flag - set to True to enable debug prints
+debug = False
+verbose = False
+
 def get_random_alphanumeric(i=6, j=6): 
   """
   Returns a random alpha numeric strength that has the length of somewhere
@@ -361,22 +365,41 @@ def run_gpt_prompt_task_decomp(persona,
     print (gpt_response)
     print ("-==- -==- -==- ")
 
+    # Clean up markdown formatting from DeepSeek responses
+    gpt_response = gpt_response.replace("**", "")  # Remove bold markdown
+
     # TODO SOMETHING HERE sometimes fails... See screenshot
     temp = [i.strip() for i in gpt_response.split("\n")]
     _cr = []
     cr = []
-    for count, i in enumerate(temp): 
-      if count != 0: 
-        _cr += [" ".join([j.strip () for j in i.split(" ")][3:])]
-      else: 
+    for count, i in enumerate(temp):
+      if count != 0:
+        # Remove numbering (handles both "1)" and "1." formats)
+        import re
+        cleaned = re.sub(r'^\d+[.)]\s*', '', i)
+        _cr += [cleaned]
+      else:
         _cr += [i]
-    for count, i in enumerate(_cr): 
+
+    for count, i in enumerate(_cr):
+      # Skip empty lines or lines without duration info
+      if not i or "(duration in minutes:" not in i:
+        continue
+
       k = [j.strip() for j in i.split("(duration in minutes:")]
+      if len(k) < 2:  # Safety check
+        continue
+
       task = k[0]
-      if task[-1] == ".": 
+      if task and task[-1] == ".":
         task = task[:-1]
-      duration = int(k[1].split(",")[0].strip())
-      cr += [[task, duration]]
+
+      try:
+        duration = int(k[1].split(",")[0].strip())
+        cr += [[task, duration]]
+      except (ValueError, IndexError) as e:
+        print(f"Warning: Failed to parse duration from line: {i}")
+        continue
 
     total_expected_min = int(prompt.split("(total duration in minutes")[-1]
                                    .split("):")[0].strip())
@@ -399,6 +422,8 @@ def run_gpt_prompt_task_decomp(persona,
       for i in range(1, 6): 
         curr_min_slot[-1 * i] = last_task
     elif len(curr_min_slot) < total_expected_min: 
+      if len(curr_min_slot) == 0:
+        curr_min_slot = [["idle", total_expected_min]]
       last_task = curr_min_slot[-1]
       for i in range(total_expected_min - len(curr_min_slot)):
         curr_min_slot += [last_task]
@@ -554,6 +579,10 @@ def run_gpt_prompt_action_sector(action_description,
 
   def __func_clean_up(gpt_response, prompt=""):
     cleaned_response = gpt_response.split("}")[0]
+    # Remove leading/trailing special characters from DeepSeek responses
+    cleaned_response = cleaned_response.strip()
+    cleaned_response = cleaned_response.strip('{}[]()<>')
+    cleaned_response = cleaned_response.strip()
     return cleaned_response
 
   def __func_validate(gpt_response, prompt=""): 
@@ -684,6 +713,10 @@ def run_gpt_prompt_action_arena(action_description,
 
   def __func_clean_up(gpt_response, prompt=""):
     cleaned_response = gpt_response.split("}")[0]
+    # Remove leading/trailing special characters from DeepSeek responses
+    cleaned_response = cleaned_response.strip()
+    cleaned_response = cleaned_response.strip('{}[]()<>')
+    cleaned_response = cleaned_response.strip()
     return cleaned_response
 
   def __func_validate(gpt_response, prompt=""): 

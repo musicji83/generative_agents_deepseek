@@ -35,6 +35,14 @@ from utils import *
 from maze import *
 from persona.persona import *
 
+# Import DeepSeek API wrapper for OpenAI compatibility
+try:
+    from deepseek_wrapper import deepseek_api
+    print("🎯 DeepSeek API integration activated")
+except ImportError as e:
+    print(f"⚠️ Warning: Could not import DeepSeek wrapper: {e}")
+    print("   Falling back to standard OpenAI API")
+
 ##############################################################################
 #                                  REVERIE                                   #
 ##############################################################################
@@ -79,6 +87,7 @@ class ReverieServer:
     # progresses (that is, everytime curr_env_file is recieved). 
     self.curr_time = datetime.datetime.strptime(reverie_meta['curr_time'], 
                                                 "%B %d, %Y, %H:%M:%S")
+    self.curr_time = self.curr_time.replace(hour=8, minute=0, second=0)
     # <sec_per_step> denotes the number of seconds in game time that each 
     # step moves foward. 
     self.sec_per_step = reverie_meta['sec_per_step']
@@ -398,7 +407,9 @@ class ReverieServer:
           #  "persona": {"Klaus Mueller": {"movement": [38, 12]}}, 
           #  "meta": {curr_time: <datetime>}}
           curr_move_file = f"{sim_folder}/movement/{self.step}.json"
-          with open(curr_move_file, "w") as outfile: 
+          if not os.path.exists(f"{sim_folder}/movement"):
+            os.makedirs(f"{sim_folder}/movement")
+          with open(curr_move_file, "w") as outfile:  
             outfile.write(json.dumps(movements, indent=2))
 
           # After this cycle, the world takes one step forward, and the 
@@ -599,17 +610,42 @@ class ReverieServer:
 
 
 if __name__ == '__main__':
-  # rs = ReverieServer("base_the_ville_isabella_maria_klaus", 
-  #                    "July1_the_ville_isabella_maria_klaus-step-3-1")
-  # rs = ReverieServer("July1_the_ville_isabella_maria_klaus-step-3-20", 
-  #                    "July1_the_ville_isabella_maria_klaus-step-3-21")
-  # rs.open_server()
+  import sys
 
-  origin = input("Enter the name of the forked simulation: ").strip()
-  target = input("Enter the name of the new simulation: ").strip()
+  # Check if CLI arguments provided
+  if len(sys.argv) >= 3:
+    # CLI mode: python reverie.py <origin> <target> [command]
+    origin = sys.argv[1].strip()
+    target = sys.argv[2].strip()
+    print(f"📋 Using CLI arguments:")
+    print(f"   Origin: {origin}")
+    print(f"   Target: {target}")
 
-  rs = ReverieServer(origin, target)
-  rs.open_server()
+    rs = ReverieServer(origin, target)
+
+    # If command provided as 3rd argument, run it directly
+    if len(sys.argv) >= 4:
+      command = " ".join(sys.argv[3:]).strip()
+      print(f"   Command: {command}")
+      print("\n🎮 Running command directly...")
+
+      if command[:3].lower() == "run":
+        int_count = int(command.split()[-1])
+        rs.start_server(int_count)
+        rs.save()
+        print("\n✅ Simulation completed and saved!")
+      else:
+        print("⚠️ Unknown command, falling back to interactive mode")
+        rs.open_server()
+    else:
+      # No command provided, use interactive mode
+      rs.open_server()
+  else:
+    # Interactive mode - ask for input
+    origin = input("Enter the name of the forked simulation: ").strip()
+    target = input("Enter the name of the new simulation: ").strip()
+    rs = ReverieServer(origin, target)
+    rs.open_server()
 
 
 

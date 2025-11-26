@@ -16,6 +16,9 @@ from persona.prompt_template.run_gpt_prompt import *
 from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 
+# Debug flag - set to True to enable debug prints
+debug = False
+
 ##############################################################################
 # CHAPTER 2: Generate
 ##############################################################################

@@ -98,13 +98,25 @@ class MemoryTree:
     """
     curr_world, curr_sector, curr_arena = arena.split(":")
 
-    if not curr_arena: 
+    if not curr_arena:
       return ""
 
-    try: 
+    # Clean up arena name - remove special characters that might come from LLM responses
+    curr_arena = curr_arena.strip()
+    # Remove leading/trailing brackets, braces, etc.
+    curr_arena = curr_arena.strip('{}[]()<>')
+    curr_arena = curr_arena.strip()
+
+    try:
       x = ", ".join(list(self.tree[curr_world][curr_sector][curr_arena]))
-    except: 
-      x = ", ".join(list(self.tree[curr_world][curr_sector][curr_arena.lower()]))
+    except:
+      try:
+        x = ", ".join(list(self.tree[curr_world][curr_sector][curr_arena.lower()]))
+      except Exception as e:
+        print(f"Warning: Could not find arena '{curr_arena}' in spatial memory")
+        print(f"Available arenas in {curr_sector}: {list(self.tree[curr_world][curr_sector].keys())}")
+        # Return empty string instead of crashing
+        return ""
     return x
 
 

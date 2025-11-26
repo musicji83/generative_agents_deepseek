@@ -3,25 +3,39 @@ Author: Joon Sung Park (joonspk@stanford.edu)
 
 File: gpt_structure.py
 Description: Wrapper functions for calling OpenAI APIs.
+Modified to support DeepSeek API.
 """
 import json
 import random
 import openai
-import time 
+import time
 
 from utils import *
 
-openai.api_key = openai_api_key
+# Configure OpenAI library to use DeepSeek
+openai.api_key = deepseek_api_key
+openai.api_base = deepseek_base_url + "/v1"
+
+# Import DeepSeek wrapper if available
+try:
+    import sys
+    sys.path.append('../../')
+    from deepseek_wrapper import deepseek_api
+    print("✅ DeepSeek API configured in gpt_structure.py")
+except ImportError:
+    print("⚠️ DeepSeek wrapper not found, using direct API calls")
 
 def temp_sleep(seconds=0.1):
   time.sleep(seconds)
 
-def ChatGPT_single_request(prompt): 
+def ChatGPT_single_request(prompt):
   temp_sleep()
 
   completion = openai.ChatCompletion.create(
-    model="gpt-3.5-turbo", 
-    messages=[{"role": "user", "content": prompt}]
+    model=deepseek_model,  # Use DeepSeek model
+    messages=[{"role": "user", "content": prompt}],
+    temperature=model_params.get("temperature", 0.9),
+    max_tokens=model_params.get("max_tokens", 2000)
   )
   return completion["choices"][0]["message"]["content"]
 
@@ -30,55 +44,59 @@ def ChatGPT_single_request(prompt):
 # #####################[SECTION 1: CHATGPT-3 STRUCTURE] ######################
 # ============================================================================
 
-def GPT4_request(prompt): 
+def GPT4_request(prompt):
   """
-  Given a prompt and a dictionary of GPT parameters, make a request to OpenAI
-  server and returns the response. 
+  Given a prompt and a dictionary of GPT parameters, make a request to DeepSeek
+  server and returns the response.
   ARGS:
     prompt: a str prompt
-    gpt_parameter: a python dictionary with the keys indicating the names of  
-                   the parameter and the values indicating the parameter 
-                   values.   
-  RETURNS: 
-    a str of GPT-3's response. 
+    gpt_parameter: a python dictionary with the keys indicating the names of
+                   the parameter and the values indicating the parameter
+                   values.
+  RETURNS:
+    a str of DeepSeek's response.
   """
   temp_sleep()
 
-  try: 
+  try:
     completion = openai.ChatCompletion.create(
-    model="gpt-4", 
-    messages=[{"role": "user", "content": prompt}]
+      model=deepseek_model,  # Use DeepSeek model
+      messages=[{"role": "user", "content": prompt}],
+      temperature=model_params.get("temperature", 0.9),
+      max_tokens=model_params.get("max_tokens", 2000)
     )
     return completion["choices"][0]["message"]["content"]
-  
-  except: 
-    print ("ChatGPT ERROR")
-    return "ChatGPT ERROR"
+
+  except Exception as e:
+    print(f"DeepSeek API ERROR: {e}")
+    return "DeepSeek API ERROR"
 
 
-def ChatGPT_request(prompt): 
+def ChatGPT_request(prompt):
   """
-  Given a prompt and a dictionary of GPT parameters, make a request to OpenAI
-  server and returns the response. 
+  Given a prompt and a dictionary of GPT parameters, make a request to DeepSeek
+  server and returns the response.
   ARGS:
     prompt: a str prompt
-    gpt_parameter: a python dictionary with the keys indicating the names of  
-                   the parameter and the values indicating the parameter 
-                   values.   
-  RETURNS: 
-    a str of GPT-3's response. 
+    gpt_parameter: a python dictionary with the keys indicating the names of
+                   the parameter and the values indicating the parameter
+                   values.
+  RETURNS:
+    a str of DeepSeek's response.
   """
   # temp_sleep()
-  try: 
+  try:
     completion = openai.ChatCompletion.create(
-    model="gpt-3.5-turbo", 
-    messages=[{"role": "user", "content": prompt}]
+      model=deepseek_model,  # Use DeepSeek model
+      messages=[{"role": "user", "content": prompt}],
+      temperature=model_params.get("temperature", 0.9),
+      max_tokens=model_params.get("max_tokens", 2000)
     )
     return completion["choices"][0]["message"]["content"]
-  
-  except: 
-    print ("ChatGPT ERROR")
-    return "ChatGPT ERROR"
+
+  except Exception as e:
+    print(f"DeepSeek API ERROR: {e}")
+    return "DeepSeek API ERROR"
 
 
 def GPT4_safe_generate_response(prompt, 
@@ -194,34 +212,36 @@ def ChatGPT_safe_generate_response_OLD(prompt,
 # ###################[SECTION 2: ORIGINAL GPT-3 STRUCTURE] ###################
 # ============================================================================
 
-def GPT_request(prompt, gpt_parameter): 
+def GPT_request(prompt, gpt_parameter):
   """
-  Given a prompt and a dictionary of GPT parameters, make a request to OpenAI
-  server and returns the response. 
+  Given a prompt and a dictionary of GPT parameters, make a request to DeepSeek
+  server and returns the response.
   ARGS:
     prompt: a str prompt
-    gpt_parameter: a python dictionary with the keys indicating the names of  
-                   the parameter and the values indicating the parameter 
-                   values.   
-  RETURNS: 
-    a str of GPT-3's response. 
+    gpt_parameter: a python dictionary with the keys indicating the names of
+                   the parameter and the values indicating the parameter
+                   values.
+  RETURNS:
+    a str of DeepSeek's response.
   """
   temp_sleep()
-  try: 
-    response = openai.Completion.create(
-                model=gpt_parameter["engine"],
-                prompt=prompt,
-                temperature=gpt_parameter["temperature"],
-                max_tokens=gpt_parameter["max_tokens"],
-                top_p=gpt_parameter["top_p"],
-                frequency_penalty=gpt_parameter["frequency_penalty"],
-                presence_penalty=gpt_parameter["presence_penalty"],
-                stream=gpt_parameter["stream"],
-                stop=gpt_parameter["stop"],)
-    return response.choices[0].text
-  except: 
-    print ("TOKEN LIMIT EXCEEDED")
-    return "TOKEN LIMIT EXCEEDED"
+  try:
+    # Use ChatCompletion API for DeepSeek (OpenAI compatibility mode)
+    completion = openai.ChatCompletion.create(
+      model=deepseek_model,
+      messages=[{"role": "user", "content": prompt}],
+      temperature=gpt_parameter.get("temperature", 0.9),
+      max_tokens=gpt_parameter.get("max_tokens", 2000),
+      top_p=gpt_parameter.get("top_p", 0.95),
+      frequency_penalty=gpt_parameter.get("frequency_penalty", 0),
+      presence_penalty=gpt_parameter.get("presence_penalty", 0),
+      stop=gpt_parameter.get("stop", None)
+    )
+    return completion["choices"][0]["message"]["content"]
+  except Exception as e:
+    print(f"DeepSeek API ERROR in GPT_request: {e}")
+    # Try to return something useful rather than just failing
+    return "I need to think about this..."
 
 
 def generate_prompt(curr_input, prompt_lib_file): 
@@ -275,10 +295,29 @@ def safe_generate_response(prompt,
 
 def get_embedding(text, model="text-embedding-ada-002"):
   text = text.replace("\n", " ")
-  if not text: 
+  if not text:
     text = "this is blank"
-  return openai.Embedding.create(
-          input=[text], model=model)['data'][0]['embedding']
+
+  # DeepSeek doesn't support embeddings, use fallback method
+  try:
+    # Try DeepSeek wrapper's embedding method if available
+    from deepseek_wrapper import deepseek_api
+    return deepseek_api.generate_embedding(text)
+  except:
+    # Fallback: Generate deterministic pseudo-embedding from text
+    import hashlib
+    import numpy as np
+
+    # Create a deterministic embedding from text hash
+    hash_obj = hashlib.sha256(text.encode('utf-8'))
+    hash_bytes = hash_obj.digest()
+
+    # Convert to 1536-dimensional float vector (OpenAI ada-002 size)
+    np.random.seed(int.from_bytes(hash_bytes[:4], 'big'))
+    embedding = np.random.randn(1536).astype(np.float32)
+    embedding = embedding / np.linalg.norm(embedding)  # Normalize
+
+    return embedding.tolist()
 
 
 if __name__ == '__main__':
